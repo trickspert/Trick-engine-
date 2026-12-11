@@ -22,22 +22,36 @@ ChessBase, Lichess-bot...).
 | `trick_engine/evaluate.py` | Move-matching accuracy (the Maia metric) per rating bucket and per style, plus the gain from style conditioning. |
 | `trick_engine/match.py` | Plays the engine through its real UCI interface against another engine (e.g. limited Stockfish) and saves a PGN. |
 
-### Play modes
+### Play modes and the Stockfish blunder check
 
-* **Auto** (default) – picks by `UCI_Elo`. From 1000 to 2800 it is pure Human mode conditioned on that
-  rating. From 2800 to 3200 the training data runs out (the strongest human rating in it is 2882),
-  so the engine keeps the 2800+ human policy and adds policy-guided search whose node budget grows
-  with the Elo: about 18 nodes at 2810, 43 at 2900, 116 at 3000, 312 at 3100 and 840 at 3200.
-  This curve is a starting point, **not calibrated**. Measured: the shipped network plays far below
-  these labels (see `weights/RESULTS.md`). `UCI_Elo` picks *whose style* it imitates, not its strength. Tune `BASE_SEARCH_NODES` / `ELO_PER_DOUBLING`
-  in `trick_engine/conditioning.py` with the match runner (see below).
-* **Human** – plays the single most likely human move. No search. This is the purest imitation,
-  exactly like Maia: it makes the moves a GM would *play*, including their typical inaccuracies.
-* **Sample** – samples from the human move distribution (`Temperature`, `TopP`). Gives variety in
-  openings and plans; good for training partners.
-* **Search** – PUCT tree search (`Nodes`) guided by the human policy and the value head. Much
-  fewer blunders, still chooses human-shaped moves because the search only explores what the policy
-  considers plausible.
+A move-imitation network on its own plays well below the rating it imitates. It makes the moves
+a GM would play but misses tactics, so it measured about 2100–2300 on Stockfish's scale (see
+`weights/RESULTS.md`). To make `UCI_Elo` mean real strength, Trick uses a **Stockfish blunder
+check**:
+
+1. the network proposes its most likely human moves (up to 8, covering 97% of its probability);
+2. Stockfish scores them, together with its own best move;
+3. a human candidate is allowed if it loses at most *margin* win-percentage points against
+   Stockfish's best. The margin shrinks with Elo: 30 at 1000, 14 at 2000, 9 at 2400, 5 at 2800,
+   3 at 3000 and 1.5 at 3200. The judging depth grows from 8 to 14;
+4. Trick plays the **most human allowed move**. Only if every candidate is vetoed does it play
+   Stockfish's move.
+
+So the moves stay human (most of the time it is the network's own first choice), but large
+mistakes are filtered out at a level that depends on the Elo. The tables are
+`GUARD_MARGIN_POINTS` / `GUARD_DEPTH_POINTS` in `trick_engine/conditioning.py`.
+
+You need a Stockfish binary (free, stockfishchess.org). Put it on your PATH, in `bin/`
+inside this folder, or set the `StockfishPath` option. Without it the engine still works,
+says so with an `info string`, and plays at the policy-only level.
+
+* **Auto** (default) – human policy + blunder check at `UCI_Elo`. Without Stockfish: pure policy
+  up to 2800, then the network's own search.
+* **Human** – the single most likely human move, never vetoed. The purest Maia-style imitation,
+  typical inaccuracies and blunders included.
+* **Sample** – samples from the human move distribution (`Temperature`, `TopP`), vetoed by the
+  blunder check if Stockfish is available. Gives variety; good as a training partner.
+* **Search** – the network's own PUCT tree search (`Nodes`), no Stockfish.
 
 ## Quick start
 
@@ -56,14 +70,16 @@ UCI options:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `UCI_Elo` | 2700 | 1000–3200. Up to 2800: the human rating it imitates (bucketed <1800 … 2800+). Above 2800: 2800+ policy + more search in Auto mode |
+| `UCI_Elo` | 2700 | 1000–3200: the strength target (blunder-check margin and depth) and the human rating it imitates (style buckets <1800 … 2800+) |
 | `OpponentElo` | 0 | rating of the opponent it believes it faces (0 = same) |
 | `Style` | Generic | one of the trained players: Aronian, Carlsen, Caruana, Ding, Duda, Euwe, Firouzja, Fischer, Giri, Ivanchuk, Karpov, Kasparov, Korchnoi, Kosteniuk, Kramnik, Krush, Le, Morphy, Nakamura, Navara, Nepomniachtchi, Petrosian, Smyslov, So, Spassky, Svidler, Tal, Topalov, VachierLagrave |
 | `Mode` | Auto | Auto / Human / Sample / Search |
 | `Temperature` | 100 | Sample mode, in hundredths (100 = the model's own distribution) |
 | `TopP` | 95 | Sample mode nucleus cut, percent |
 | `Nodes` | 400 | node budget for explicit Search mode (Auto takes it from the Elo); time controls from `go` always cap the search |
-| `Threads` | 1 | torch CPU threads |
+| `Threads` | 1 | torch CPU threads, and Stockfish threads for the blunder check |
+| `BlunderCheck` | true | use Stockfish to veto moves (Auto and Sample modes) |
+| `StockfishPath` | auto | path to Stockfish; `auto` searches PATH, `bin/`, the folder itself and common install locations |
 | `WeightsFile` | weights/trick.pt | network to load |
 
 ## Training your own
@@ -94,7 +110,7 @@ Useful preprocess flags: `--min-elo 2500` (keep only moves made by 2500+ players
 players), `--no-styles`, `--style-share` (how dominant a player must be in a file to become a
 style), `--min-ply`.
 
-## Calibrating Elo 2800–3200
+## Calibrating the Elo scale
 
 Stockfish accepts `UCI_Elo` from 1320 to 3190, so it can be used as a measuring stick:
 
@@ -102,8 +118,9 @@ Stockfish accepts `UCI_Elo` from 1320 to 3190, so it can be used as a measuring 
 python -m trick_engine.match --opponent /path/to/stockfish --opponent-elo 3000 --elo 3000 --games 40
 ```
 
-About 50% means the setting matches its label. If Trick scores too high, raise `ELO_PER_DOUBLING`; if
-it scores too low, lower it, or give the search more time. Stockfish's own Elo scale is
+About 50% means the setting matches its label. If Trick scores too high at some Elo, raise the
+margin for that Elo in `GUARD_MARGIN_POINTS`; if it scores too low, lower the margin or raise the
+depth. (`BASE_SEARCH_NODES` / `ELO_PER_DOUBLING` only matter when no Stockfish is available.) Stockfish's own Elo scale is
 calibrated at specific time controls, so treat the result as an approximation.
 
 ## Tests
