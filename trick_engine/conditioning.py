@@ -16,6 +16,32 @@ ELO_EDGES = (1800, 2000, 2200, 2300, 2400, 2500, 2600, 2700, 2800)
 NUM_ELO_BUCKETS = len(ELO_EDGES) + 2
 GENERIC_STYLE = 0
 
+# Playing-strength range exposed to users. Human data stops around 2880 (top of the
+# training set), so above HUMAN_ELO_CEILING the engine keeps the 2800+ human policy
+# and adds policy-guided search whose size grows with the requested Elo.
+MIN_ELO = 1000
+MAX_ELO = 3200
+HUMAN_ELO_CEILING = ELO_EDGES[-1]  # 2800
+
+# Search nodes per move for Elo above the ceiling: doubles every ELO_PER_DOUBLING.
+# NOT CALIBRATED: these are starting values. Calibrate with trick_engine.match against
+# Stockfish UCI_Elo (valid 1320..3190) and adjust the two constants below.
+BASE_SEARCH_NODES = 32       # at HUMAN_ELO_CEILING + ELO_PER_DOUBLING
+ELO_PER_DOUBLING = 70.0      # 2870 -> 32, 3010 -> 128, 3150 -> 512, 3200 -> ~840 nodes
+
+
+def clamp_elo(elo: int) -> int:
+    return max(MIN_ELO, min(MAX_ELO, int(elo)))
+
+
+def search_nodes_for_elo(elo: int) -> int:
+    """0 = pure human policy (no search); otherwise the node budget for this Elo."""
+    elo = clamp_elo(elo)
+    if elo <= HUMAN_ELO_CEILING:
+        return 0
+    doublings = (elo - HUMAN_ELO_CEILING) / ELO_PER_DOUBLING - 1.0
+    return max(2, int(round(BASE_SEARCH_NODES * 2.0 ** doublings)))
+
 
 def elo_bucket(elo: int) -> int:
     if elo is None or elo <= 0:

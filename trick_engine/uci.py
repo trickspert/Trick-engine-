@@ -15,10 +15,11 @@ import numpy as np
 import torch
 
 from . import __version__
+from .conditioning import HUMAN_ELO_CEILING, MAX_ELO, MIN_ELO, search_nodes_for_elo
 from .engine import Conditioning, HumanEngine, q_to_cp
 
 DEFAULT_WEIGHTS = Path(__file__).resolve().parent.parent / "weights" / "trick.pt"
-MODES = ("Human", "Sample", "Search")
+MODES = ("Auto", "Human", "Sample", "Search")
 
 
 def send(line: str) -> None:
@@ -32,7 +33,7 @@ class UciSession:
         self.engine: HumanEngine | None = None
         self.load_error = ""
         self.board = chess.Board()
-        self.opts = {"UCI_Elo": 2700, "OpponentElo": 0, "Style": "Generic", "Mode": "Human",
+        self.opts = {"UCI_Elo": 2700, "OpponentElo": 0, "Style": "Generic", "Mode": "Auto",
                      "Temperature": 100, "TopP": 95, "Nodes": 400, "Threads": 1, "Seed": 0}
         self.rng = np.random.default_rng()
         self.worker: threading.Thread | None = None
@@ -54,10 +55,10 @@ class UciSession:
         styles = self.engine.style_names if self.engine else ["Generic"]
         send(f"option name WeightsFile type string default {self.weights}")
         send("option name UCI_LimitStrength type check default true")
-        send(f"option name UCI_Elo type spin default {self.opts['UCI_Elo']} min 1000 max 3200")
-        send("option name OpponentElo type spin default 0 min 0 max 3200")
+        send(f"option name UCI_Elo type spin default {self.opts['UCI_Elo']} min {MIN_ELO} max {MAX_ELO}")
+        send(f"option name OpponentElo type spin default 0 min 0 max {MAX_ELO}")
         send("option name Style type combo default Generic " + " ".join(f"var {s}" for s in styles))
-        send("option name Mode type combo default Human " + " ".join(f"var {m}" for m in MODES))
+        send("option name Mode type combo default Auto " + " ".join(f"var {m}" for m in MODES))
         send("option name Temperature type spin default 100 min 0 max 300")
         send("option name TopP type spin default 95 min 1 max 100")
         send("option name Nodes type spin default 400 min 1 max 1000000")
@@ -154,7 +155,9 @@ class UciSession:
             return
         o = self.opts
         cond = Conditioning(o["UCI_Elo"], o["OpponentElo"], self.engine.style_id(o["Style"]))
-        mode = o["Mode"].lower() if o["Mode"] in MODES else "human"
+        mode = o["Mode"].lower() if o["Mode"] in MODES else "auto"
+        if mode == "auto" and cond.elo > HUMAN_ELO_CEILING:
+            send(f"info string Elo {cond.elo}: 2800+ human policy + search {search_nodes_for_elo(cond.elo)} nodes")
         t0 = time.monotonic()
         try:
             move, info = self.engine.choose(board, cond, mode=mode, temperature=o["Temperature"] / 100,

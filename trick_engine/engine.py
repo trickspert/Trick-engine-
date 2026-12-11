@@ -1,11 +1,12 @@
 """Inference: human-like move choice from the trained network.
 
 Modes
+  auto   : Elo <= 2800 -> human; Elo 2800..3200 -> search with a node budget that grows with Elo
   human  : play the network's most likely move (pure Maia-style imitation, no search)
   sample : sample from the policy with a temperature and nucleus cut (varied, still human)
   search : PUCT tree search guided by the human policy and value (stronger, still human-shaped)
 
-    python -m trick_engine.engine --weights weights/trick.pt --fen "<fen>" --elo 2700 --style Carlsen
+    python -m trick_engine.engine --weights weights/trick.pt --fen "<fen>" --elo 3000 --style Carlsen
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ import chess
 import numpy as np
 import torch
 
-from .conditioning import GENERIC_STYLE, elo_bucket
+from .conditioning import GENERIC_STYLE, clamp_elo, elo_bucket, search_nodes_for_elo
 from .encoding import board_planes, legal_move_indices
 from .model import load_model
 
@@ -28,6 +29,11 @@ class Conditioning:
     elo: int = 2700
     opponent_elo: int = 0  # 0 = same as elo
     style: int = GENERIC_STYLE
+
+    def __post_init__(self):
+        self.elo = clamp_elo(self.elo)
+        if self.opponent_elo:
+            self.opponent_elo = clamp_elo(self.opponent_elo)
 
     def tensors(self, device: str):
         opp = self.opponent_elo or self.elo
@@ -81,13 +87,17 @@ class HumanEngine:
         return moves, probs, wdl
 
     # ------------------------------------------------------------------ modes
-    def choose(self, board: chess.Board, cond: Conditioning, mode: str = "human", temperature: float = 1.0,
+    def choose(self, board: chess.Board, cond: Conditioning, mode: str = "auto", temperature: float = 1.0,
                top_p: float = 0.95, nodes: int = 400, deadline: float | None = None,
                rng: np.random.Generator | None = None, stop=lambda: False) -> tuple[chess.Move, dict]:
         moves, probs, wdl = self.evaluate(board, cond)
         if not moves:
             raise ValueError("no legal moves")
         info = {"wdl": wdl, "q": float(wdl[2] - wdl[0]), "policy": sorted(zip(moves, probs), key=lambda t: -t[1])}
+        if mode == "auto":
+            nodes = search_nodes_for_elo(cond.elo)
+            mode = "search" if nodes else "human"
+        info["mode"] = mode
         if mode == "human" or len(moves) == 1:
             return moves[int(np.argmax(probs))], info
         if mode == "sample":
@@ -176,10 +186,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--weights", default="weights/trick.pt")
     ap.add_argument("--fen", default=chess.STARTING_FEN)
     ap.add_argument("--moves", default="", help="UCI moves played from --fen (gives the net its history)")
-    ap.add_argument("--elo", type=int, default=2700)
+    ap.add_argument("--elo", type=int, default=2700, help="1000..3200; above 2800 auto mode adds search")
     ap.add_argument("--opponent-elo", type=int, default=0)
     ap.add_argument("--style", default="Generic")
-    ap.add_argument("--mode", choices=["human", "sample", "search"], default="human")
+    ap.add_argument("--mode", choices=["auto", "human", "sample", "search"], default="auto")
     ap.add_argument("--nodes", type=int, default=400)
     ap.add_argument("--top", type=int, default=8)
     args = ap.parse_args(argv)
@@ -192,7 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     move, info = eng.choose(board, cond, mode=args.mode, nodes=args.nodes)
     w = info["wdl"]
     print(board)
-    print(f"style {eng.style_names[cond.style]}  elo {args.elo}  W/D/L {w[2]:.2f}/{w[1]:.2f}/{w[0]:.2f}")
+    mode = info["mode"] + (f" {info['nodes']} nodes" if "nodes" in info else "")
+    print(f"style {eng.style_names[cond.style]}  elo {cond.elo}  mode {mode}  W/D/L {w[2]:.2f}/{w[1]:.2f}/{w[0]:.2f}")
     for m, p in info["policy"][: args.top]:
         print(f"  {board.san(m):8s} {p * 100:5.1f}%")
     print(f"bestmove {move.uci()} ({board.san(move)})")

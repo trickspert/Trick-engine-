@@ -24,6 +24,12 @@ ChessBase, Lichess-bot...).
 
 ### Play modes
 
+* **Auto** (default) – picks by `UCI_Elo`. From 1000 to 2800 it is pure Human mode conditioned on that
+  rating. From 2800 to 3200 the training data runs out (the strongest human rating in it is 2882),
+  so the engine keeps the 2800+ human policy and adds policy-guided search whose node budget grows
+  with the Elo: about 18 nodes at 2810, 43 at 2900, 116 at 3000, 312 at 3100 and 840 at 3200.
+  This curve is a starting point, **not calibrated**. Tune `BASE_SEARCH_NODES` / `ELO_PER_DOUBLING`
+  in `trick_engine/conditioning.py` with the match runner (see below).
 * **Human** – plays the single most likely human move. No search. This is the purest imitation,
   exactly like Maia: it makes the moves a GM would *play*, including their typical inaccuracies.
 * **Sample** – samples from the human move distribution (`Temperature`, `TopP`). Gives variety in
@@ -49,13 +55,13 @@ UCI options:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `UCI_Elo` | 2700 | rating the engine imitates (bucketed: <1800 … 2800+) |
+| `UCI_Elo` | 2700 | 1000–3200. Up to 2800: the human rating it imitates (bucketed <1800 … 2800+). Above 2800: 2800+ policy + more search in Auto mode |
 | `OpponentElo` | 0 | rating of the opponent it believes it faces (0 = same) |
 | `Style` | Generic | one of the trained players: Aronian, Carlsen, Caruana, Ding, Duda, Euwe, Firouzja, Fischer, Giri, Ivanchuk, Karpov, Kasparov, Korchnoi, Kosteniuk, Kramnik, Krush, Le, Morphy, Nakamura, Navara, Nepomniachtchi, Petrosian, Smyslov, So, Spassky, Svidler, Tal, Topalov, VachierLagrave |
-| `Mode` | Human | Human / Sample / Search |
+| `Mode` | Auto | Auto / Human / Sample / Search |
 | `Temperature` | 100 | Sample mode, in hundredths (100 = the model's own distribution) |
 | `TopP` | 95 | Sample mode nucleus cut, percent |
-| `Nodes` | 400 | Search mode node budget (time controls from `go` are respected too) |
+| `Nodes` | 400 | node budget for explicit Search mode (Auto takes it from the Elo); time controls from `go` always cap the search |
 | `Threads` | 1 | torch CPU threads |
 | `WeightsFile` | weights/trick.pt | network to load |
 
@@ -86,6 +92,18 @@ More data helps more than anything else. Any PGN dropped into `data/raw/` is use
 Useful preprocess flags: `--min-elo 2500` (keep only moves made by 2500+ players or by style
 players), `--no-styles`, `--style-share` (how dominant a player must be in a file to become a
 style), `--min-ply`.
+
+## Calibrating Elo 2800–3200
+
+Stockfish accepts `UCI_Elo` from 1320 to 3190, so it can be used as a measuring stick:
+
+```bash
+python -m trick_engine.match --opponent /path/to/stockfish --opponent-elo 3000 --elo 3000 --games 40
+```
+
+About 50% means the setting matches its label. If Trick scores too high, raise `ELO_PER_DOUBLING`; if
+it scores too low, lower it, or give the search more time. Stockfish's own Elo scale is
+calibrated at specific time controls, so treat the result as an approximation.
 
 ## Tests
 
