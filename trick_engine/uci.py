@@ -34,7 +34,11 @@ class UciSession:
         self.load_error = ""
         self.board = chess.Board()
         self.opts = {"UCI_Elo": 2700, "OpponentElo": 0, "Style": "Generic", "Mode": "Auto",
-                     "Temperature": 100, "TopP": 95, "Nodes": 400, "Threads": 1, "Seed": 0}
+                     "Temperature": 100, "TopP": 95, "Nodes": 400, "Threads": 1, "Seed": 0,
+                     "StockfishPath": "auto", "BlunderCheck": True}
+        self.guard = None
+        self.guard_status = ""
+        self.guard_tried = False
         self.rng = np.random.default_rng()
         self.worker: threading.Thread | None = None
         self.stop_flag = threading.Event()
@@ -64,6 +68,8 @@ class UciSession:
         send("option name Nodes type spin default 400 min 1 max 1000000")
         send("option name Threads type spin default 1 min 1 max 64")
         send("option name Seed type spin default 0 min 0 max 2147483647")
+        send("option name BlunderCheck type check default true")
+        send("option name StockfishPath type string default auto")
         send("uciok")
         if self.load_error:
             send(f"info string {self.load_error}")
@@ -86,7 +92,9 @@ class UciSession:
         if name not in self.opts:
             send(f"info string unknown option {name}")
             return
-        if isinstance(self.opts[name], int):
+        if isinstance(self.opts[name], bool):
+            self.opts[name] = value.strip().lower() == "true"
+        elif isinstance(self.opts[name], int):
             try:
                 self.opts[name] = int(value)
             except ValueError:
@@ -98,6 +106,34 @@ class UciSession:
             torch.set_num_threads(max(1, self.opts["Threads"]))
         if name == "Seed":
             self.rng = np.random.default_rng(self.opts["Seed"] or None)
+        if name in ("StockfishPath", "BlunderCheck", "Threads"):
+            self._close_guard()
+
+    # ------------------------------------------------------------------ Stockfish guard
+    def _ensure_guard(self):
+        if not self.opts["BlunderCheck"]:
+            return None
+        if self.guard is None and not self.guard_tried:
+            self.guard_tried = True
+            from .guard import StockfishGuard, find_stockfish
+            path = find_stockfish(self.opts["StockfishPath"])
+            if path is None:
+                self.guard_status = ("blunder check off: no Stockfish found (set StockfishPath); "
+                                     "strength stays far below UCI_Elo without it")
+            else:
+                try:
+                    self.guard = StockfishGuard(path, threads=max(1, self.opts["Threads"]))
+                    self.guard_status = f"blunder check on: {self.guard.name}"
+                except Exception as exc:
+                    self.guard_status = f"blunder check off: cannot start {path}: {exc}"
+            send(f"info string {self.guard_status}")
+        return self.guard
+
+    def _close_guard(self) -> None:
+        if self.guard is not None:
+            self.guard.close()
+        self.guard = None
+        self.guard_tried = False
 
     def cmd_position(self, tokens: list[str]) -> None:
         if not tokens:
@@ -156,13 +192,20 @@ class UciSession:
         o = self.opts
         cond = Conditioning(o["UCI_Elo"], o["OpponentElo"], self.engine.style_id(o["Style"]))
         mode = o["Mode"].lower() if o["Mode"] in MODES else "auto"
-        if mode == "auto" and cond.elo > HUMAN_ELO_CEILING:
+        guard = self._ensure_guard() if mode in ("auto", "sample") else None
+        if mode == "auto" and guard is None and cond.elo > HUMAN_ELO_CEILING:
             send(f"info string Elo {cond.elo}: 2800+ human policy + search {search_nodes_for_elo(cond.elo)} nodes")
         t0 = time.monotonic()
+        kwargs = dict(mode=mode, temperature=o["Temperature"] / 100, top_p=o["TopP"] / 100, nodes=nodes,
+                      deadline=deadline, rng=self.rng, stop=self.stop_flag.is_set)
         try:
-            move, info = self.engine.choose(board, cond, mode=mode, temperature=o["Temperature"] / 100,
-                                            top_p=o["TopP"] / 100, nodes=nodes, deadline=deadline,
-                                            rng=self.rng, stop=self.stop_flag.is_set)
+            try:
+                move, info = self.engine.choose(board, cond, guard=guard, **kwargs)
+            except Exception as exc:
+                if guard is None:
+                    raise
+                send(f"info string blunder check failed ({exc}); playing without it this move")
+                move, info = self.engine.choose(board, cond, guard=None, **kwargs)
         except Exception as exc:
             send(f"info string error: {exc}; playing first legal move")
             send(f"bestmove {legal[0].uci()}")
@@ -170,6 +213,11 @@ class UciSession:
         ms = int((time.monotonic() - t0) * 1000)
         top = " ".join(f"{m.uci()}:{p * 100:.1f}%" for m, p in info["policy"][:5])
         send(f"info string human policy {top}")
+        if "guard" in info:
+            g = info["guard"]
+            vetoed = " ".join(m.uci() for m in g["vetoed"]) or "-"
+            send(f"info string guard margin {g['margin']:.1f}% depth {g['depth']} vetoed {vetoed} "
+                 f"sf_best {g['best'].uci()} chosen_by {g['source']} loss {g['loss']:.1f}%")
         n = info.get("nodes", 1)
         pv = " ".join(m.uci() for m in info.get("pv", [move]))
         w = info["wdl"]
@@ -190,12 +238,16 @@ class UciSession:
             if cmd == "uci":
                 self.cmd_uci()
             elif cmd == "isready":
+                self.wait()
+                self._ensure_guard()
                 send("readyok")
             elif cmd == "setoption":
                 self.cmd_setoption(rest)
             elif cmd == "ucinewgame":
                 self.wait()
                 self.board = chess.Board()
+                if self.guard is not None:
+                    self.guard.new_game()
             elif cmd == "position":
                 self.wait()
                 try:
@@ -214,6 +266,7 @@ class UciSession:
                 self.stop_flag.set()
                 self.wait()
                 break
+        self._close_guard()
 
 
 def main(argv: list[str] | None = None) -> int:

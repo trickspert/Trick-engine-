@@ -27,18 +27,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mode", default="Auto", choices=["Auto", "Human", "Sample", "Search"])
     ap.add_argument("--nodes", type=int, default=200)
     ap.add_argument("--max-plies", type=int, default=300)
+    ap.add_argument("--trick-stockfish", default="auto", help="Trick's StockfishPath for the blunder check")
+    ap.add_argument("--no-guard", action="store_true", help="disable Trick's Stockfish blunder check")
     ap.add_argument("--pgn", type=Path, default=Path("match.pgn"))
     args = ap.parse_args(argv)
 
     cmd = [sys.executable, "-m", "trick_engine.uci"] + (["--weights", args.weights] if args.weights else [])
     trick = chess.engine.SimpleEngine.popen_uci(cmd, cwd=str(Path(__file__).resolve().parent.parent))
     trick.configure({"UCI_Elo": args.elo, "Style": args.style, "Mode": args.mode, "Nodes": args.nodes,
-                     "Seed": 1})
+                     "Seed": 1, "StockfishPath": args.trick_stockfish, "BlunderCheck": not args.no_guard})
     opp = chess.engine.SimpleEngine.popen_uci(args.opponent)
     if args.opponent_elo:
         opp.configure({"UCI_LimitStrength": True, "UCI_Elo": args.opponent_elo})
     opp_name = f"{Path(args.opponent).name}" + (f" {args.opponent_elo}" if args.opponent_elo else "")
-    trick_name = f"Trick {args.style} {args.elo} {args.mode}"
+    trick_name = f"Trick {args.style} {args.elo} {args.mode}" + ("" if args.no_guard else "+guard")
 
     score = 0.0
     with open(args.pgn, "w") as out:

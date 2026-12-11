@@ -1,9 +1,10 @@
 """Inference: human-like move choice from the trained network.
 
 Modes
-  auto   : Elo <= 2800 -> human; Elo 2800..3200 -> search with a node budget that grows with Elo
-  human  : play the network's most likely move (pure Maia-style imitation, no search)
-  sample : sample from the policy with a temperature and nucleus cut (varied, still human)
+  auto   : with a Stockfish guard (guard.py): the most likely human move that Stockfish does not
+           veto at the requested Elo (1000..3200). Without a guard: human up to 2800, then search.
+  human  : play the network's most likely move (pure Maia-style imitation, never vetoed)
+  sample : sample from the policy with a temperature and nucleus cut (vetoed by the guard if present)
   search : PUCT tree search guided by the human policy and value (stronger, still human-shaped)
 
     python -m trick_engine.engine --weights weights/trick.pt --fen "<fen>" --elo 3000 --style Carlsen
@@ -19,7 +20,7 @@ import chess
 import numpy as np
 import torch
 
-from .conditioning import GENERIC_STYLE, clamp_elo, elo_bucket, search_nodes_for_elo
+from .conditioning import GENERIC_STYLE, clamp_elo, elo_bucket, guard_depth, guard_margin, search_nodes_for_elo
 from .encoding import board_planes, legal_move_indices
 from .model import load_model
 
@@ -89,11 +90,16 @@ class HumanEngine:
     # ------------------------------------------------------------------ modes
     def choose(self, board: chess.Board, cond: Conditioning, mode: str = "auto", temperature: float = 1.0,
                top_p: float = 0.95, nodes: int = 400, deadline: float | None = None,
-               rng: np.random.Generator | None = None, stop=lambda: False) -> tuple[chess.Move, dict]:
+               rng: np.random.Generator | None = None, stop=lambda: False, guard=None,
+               margin: float | None = None) -> tuple[chess.Move, dict]:
         moves, probs, wdl = self.evaluate(board, cond)
         if not moves:
             raise ValueError("no legal moves")
         info = {"wdl": wdl, "q": float(wdl[2] - wdl[0]), "policy": sorted(zip(moves, probs), key=lambda t: -t[1])}
+        if guard is not None and mode in ("auto", "sample") and len(moves) > 1:
+            info["mode"] = f"{mode}+guard"
+            return self._guarded(board, cond, moves, probs, guard, mode, temperature, top_p, deadline,
+                                 rng or np.random.default_rng(), margin, info)
         if mode == "auto":
             nodes = search_nodes_for_elo(cond.elo)
             mode = "search" if nodes else "human"
@@ -107,6 +113,33 @@ class HumanEngine:
             info.update(sinfo)
             return move, info
         raise ValueError(f"unknown mode {mode!r}")
+
+    def _guarded(self, board, cond, moves, probs, guard, mode, temperature, top_p, deadline, rng, margin, info):
+        """Human candidates in policy order; Stockfish vetoes those losing more than the Elo margin."""
+        p = probs if mode == "auto" or temperature <= 1e-3 else probs ** (1.0 / temperature)
+        p = p / p.sum()
+        order = np.argsort(-p)
+        mass = 0.97 if mode == "auto" else top_p
+        n = int(np.searchsorted(np.cumsum(p[order]), mass) + 1)
+        cand_idx = order[: max(1, min(n, 8))]
+        candidates = [moves[i] for i in cand_idx]
+        margin = guard_margin(cond.elo) if margin is None else margin
+        verdict = guard.check(board, candidates, guard_depth(cond.elo), deadline)
+        allowed = [i for i in cand_idx if verdict.loss(moves[i]) <= margin]
+        if not allowed:
+            move, source = verdict.best_move, "stockfish"
+        elif mode == "sample":
+            w = p[allowed] / p[allowed].sum()
+            move, source = moves[int(allowed[rng.choice(len(allowed), p=w)])], "human"
+        else:
+            move, source = moves[int(allowed[0])], "human"
+        info["guard"] = {
+            "source": source, "margin": margin, "depth": guard_depth(cond.elo),
+            "best": verdict.best_move, "loss": verdict.loss(move) if move in verdict.candidate_win else 0.0,
+            "vetoed": [moves[i] for i in cand_idx if i not in allowed],
+        }
+        info["q"] = (verdict.best_win - info["guard"]["loss"]) / 50.0 - 1.0
+        return move, info
 
     @staticmethod
     def _sample(moves, probs, temperature, top_p, rng) -> chess.Move:
@@ -186,7 +219,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--weights", default="weights/trick.pt")
     ap.add_argument("--fen", default=chess.STARTING_FEN)
     ap.add_argument("--moves", default="", help="UCI moves played from --fen (gives the net its history)")
-    ap.add_argument("--elo", type=int, default=2700, help="1000..3200; above 2800 auto mode adds search")
+    ap.add_argument("--elo", type=int, default=2700, help="1000..3200")
+    ap.add_argument("--stockfish", default="auto", help="Stockfish path for the blunder check ('none' to disable)")
     ap.add_argument("--opponent-elo", type=int, default=0)
     ap.add_argument("--style", default="Generic")
     ap.add_argument("--mode", choices=["auto", "human", "sample", "search"], default="auto")
@@ -199,13 +233,28 @@ def main(argv: list[str] | None = None) -> int:
     for uci in args.moves.split():
         board.push_uci(uci)
     cond = Conditioning(args.elo, args.opponent_elo, eng.style_id(args.style))
-    move, info = eng.choose(board, cond, mode=args.mode, nodes=args.nodes)
+    guard = None
+    if args.stockfish.lower() != "none":
+        from .guard import StockfishGuard, find_stockfish
+        path = find_stockfish(args.stockfish)
+        guard = StockfishGuard(path) if path else None
+        print(f"blunder check: {guard.name if guard else 'no Stockfish found, disabled'}")
+    try:
+        move, info = eng.choose(board, cond, mode=args.mode, nodes=args.nodes, guard=guard)
+    finally:
+        if guard:
+            guard.close()
     w = info["wdl"]
     print(board)
     mode = info["mode"] + (f" {info['nodes']} nodes" if "nodes" in info else "")
     print(f"style {eng.style_names[cond.style]}  elo {cond.elo}  mode {mode}  W/D/L {w[2]:.2f}/{w[1]:.2f}/{w[0]:.2f}")
     for m, p in info["policy"][: args.top]:
         print(f"  {board.san(m):8s} {p * 100:5.1f}%")
+    if "guard" in info:
+        g = info["guard"]
+        vetoed = " ".join(board.san(m) for m in g["vetoed"]) or "-"
+        print(f"guard: margin {g['margin']:.1f}% depth {g['depth']}  vetoed {vetoed}  "
+              f"stockfish best {board.san(g['best'])}  chosen by {g['source']} (loss {g['loss']:.1f}%)")
     print(f"bestmove {move.uci()} ({board.san(move)})")
     return 0
 

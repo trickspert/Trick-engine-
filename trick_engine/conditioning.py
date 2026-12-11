@@ -30,6 +30,31 @@ BASE_SEARCH_NODES = 32       # at HUMAN_ELO_CEILING + ELO_PER_DOUBLING
 ELO_PER_DOUBLING = 70.0      # 2870 -> 32, 3010 -> 128, 3150 -> 512, 3200 -> ~840 nodes
 
 
+# Stockfish blunder check (guard.py). For a requested Elo the engine may play a human
+# candidate only if it loses at most MARGIN win-percentage points against Stockfish's best
+# move, judged at DEPTH. Piecewise-linear between the points. Tuned by matches against
+# Stockfish UCI_Elo, see weights/RESULTS.md.
+GUARD_MARGIN_POINTS = ((1000, 30.0), (1600, 20.0), (2000, 14.0), (2400, 9.0), (2800, 5.0), (3000, 3.0), (3200, 1.5))
+GUARD_DEPTH_POINTS = ((1000, 8), (2000, 8), (2400, 10), (2800, 12), (3000, 13), (3200, 14))
+
+
+def _interp(points, x: float) -> float:
+    if x <= points[0][0]:
+        return float(points[0][1])
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return float(points[-1][1])
+
+
+def guard_margin(elo: int) -> float:
+    return _interp(GUARD_MARGIN_POINTS, clamp_elo(elo))
+
+
+def guard_depth(elo: int) -> int:
+    return int(round(_interp(GUARD_DEPTH_POINTS, clamp_elo(elo))))
+
+
 def clamp_elo(elo: int) -> int:
     return max(MIN_ELO, min(MAX_ELO, int(elo)))
 
