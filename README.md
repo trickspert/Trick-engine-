@@ -32,13 +32,15 @@ check**:
 1. the network proposes its most likely human moves (up to 8, covering 97% of its probability);
 2. Stockfish scores them, together with its own best move;
 3. a human candidate is allowed if it loses at most *margin* win-percentage points against
-   Stockfish's best. The margin shrinks with Elo: 30 at 1000, 14 at 2000, 9 at 2400, 5 at 2800,
+   Stockfish's best. The margin shrinks with Elo: 30 at 1000, 12 at 2000, 7 at 2400, 3.5 at 2800,
    3 at 3000 and 1.5 at 3200. The judging depth grows from 8 to 14;
 4. Trick plays the **most human allowed move**. Only if every candidate is vetoed does it play
    Stockfish's move.
 
-So the moves stay human (most of the time it is the network's own first choice), but large
-mistakes are filtered out at a level that depends on the Elo. The tables are
+So the moves stay human (the network's own first choice 93% of the time at 1800, 65% at 3200),
+but large mistakes are filtered out at a level that depends on the Elo. Calibrated against
+Stockfish `UCI_Elo` from 1800 to 3190 (12 games per level, see `weights/RESULTS.md`): every level
+scored 50-58% against Stockfish set to the same Elo. The tables are
 `GUARD_MARGIN_POINTS` / `GUARD_DEPTH_POINTS` in `trick_engine/conditioning.py`.
 
 You need a Stockfish binary (free, stockfishchess.org). Put it on your PATH, in `bin/`
