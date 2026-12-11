@@ -1,0 +1,80 @@
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "1"]
+[White "Trick Generic 3200 Auto"]
+[Black "stockfish 3190"]
+[Result "0-1"]
+
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. d4 d5 6. Bd3 Bd6 7. O-O O-O 8. c4 c6 9. Nc3 Nxc3 10. bxc3 dxc4 11. Bxc4 Nd7 12. Re1 Nb6 13. Bb3 Bg4 14. h3 Bh5 15. g4 Bg6 16. Ne5 Nd5 17. Qf3 Re8 18. Kg2 a5 19. a4 h6 20. Nxg6 Rxe1 21. Bxd5 cxd5 22. Qxd5 Qf6 23. Bg5 Qe6 24. Qxb7 Rb8 25. Rxe1 Qxe1 26. Ne7+ Kh7 27. Qd5 Bxe7 28. Bxe7 Qxe7 29. Qxa5 Qb7+ 30. Kg1 Re8 31. Qf5+ g6 32. Qf4 Re1+ 33. Kh2 Qh1+ 34. Kg3 Qg1+ 35. Kf3 Qh1+ 36. Kg3 Rg1+ 37. Kh4 Qd5 38. Qf6 Qh5+ 39. gxh5 g5+ 40. Qxg5 hxg5# 0-1
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "2"]
+[White "stockfish 3190"]
+[Black "Trick Generic 3200 Auto"]
+[Result "1-0"]
+
+1. e4 e5 2. Nc3 Nf6 3. Nf3 Nc6 4. Bb5 Nd4 5. Bc4 Bc5 6. d3 d6 7. Nxd4 Bxd4 8. h3 c6 9. a4 O-O 10. Qf3 Be6 11. Ba2 Bxa2 12. Rxa2 d5 13. Ne2 dxe4 14. dxe4 Nxe4 15. Qxe4 f5 16. Qf3 e4 17. Qb3+ Kh8 18. O-O Be5 19. Bf4 Bxf4 20. Nxf4 Qd6 21. Qg3 Rad8 22. Raa1 g6 23. Qc3+ Kg8 24. Qb3+ Rf7 25. Ne6 Rdd7 26. Ng5 Qd5 27. Nxf7 Qxb3 28. Nh6+ Kg7 29. Nxf5+ gxf5 30. cxb3 Rd2 31. a5 Rxb2 32. Rab1 Rxb1 33. Rxb1 Kf6 34. Ra1 Ke5 35. Rd1 f4 36. Kf1 f3 37. g4 Kf4 38. a6 bxa6 39. Rd7 h5 40. gxh5 Kg5 41. Rf7 Kxh5 42. Rh7+ Kg5 43. Rxa7 Kh4 44. Re7 Kxh3 45. Rxe4 c5 46. Ra4 a5 47. Re4 Kh2 48. Rh4# 1-0
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "3"]
+[White "Trick Generic 3200 Auto"]
+[Black "stockfish 3190"]
+[Result "0-1"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 d6 5. c3 f5 6. d4 fxe4 7. d5 exf3 8. dxc6 b5 9. Bb3 fxg2 10. Rg1 g6 11. Rxg2 Qh4 12. Bg5 Qe4+ 13. Be3 Qxg2 14. Nd2 Bh6 15. Bd5 Qxd5 16. c4 Qh1+ 17. Ke2 Qxc6 18. cxb5 Bg4+ 19. f3 Qxb5+ 20. Kf2 Be6 21. a4 Bxe3+ 22. Kxe3 Qxb2 23. Rb1 Qd4+ 24. Ke2 Ne7 25. Rb7 Nd5 26. Ne4 Qe3+ 27. Kf1 Bh3# 0-1
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "4"]
+[White "stockfish 3190"]
+[Black "Trick Generic 3200 Auto"]
+[Result "1-0"]
+
+1. d4 Nf6 2. c4 e6 3. Bg5 Bb4+ 4. Bd2 c5 5. Bxb4 cxb4 6. Nf3 b6 7. a3 bxa3 8. Rxa3 Bb7 9. Nc3 O-O 10. g3 Nc6 11. e4 d5 12. cxd5 exd5 13. e5 Ne4 14. Bd3 Nb4 15. Bb1 a5 16. O-O f5 17. Ne2 g5 18. Ne1 f4 19. f3 fxg3 20. hxg3 Qc8 21. Ng2 Qh3 22. Re3 Nxg3 23. Nxg3 Qxg3 24. f4 Qxf4 25. Rxf4 gxf4 26. Qg4+ Kh8 27. Qh5 fxe3 28. Qxh7# 1-0
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "5"]
+[White "Trick Generic 3200 Auto"]
+[Black "stockfish 3190"]
+[Result "0-1"]
+
+1. e4 e6 2. d4 h6 3. Nf3 d5 4. Nbd2 Nf6 5. e5 Nfd7 6. Bd3 c5 7. c3 Nc6 8. O-O a5 9. Re1 cxd4 10. cxd4 a4 11. a3 Qb6 12. Rb1 Nxd4 13. Nxd4 Qxd4 14. Nf3 Qb6 15. Be3 Bc5 16. b4 axb3 17. Rxb3 Qd8 18. Qb1 b6 19. Bb5 Ba6 20. Bxa6 Rxa6 21. Bxc5 bxc5 22. Rb7 Rb6 23. Rxb6 Qxb6 24. Qc2 O-O 25. Rb1 Qc7 26. a4 c4 27. Rb5 Ra8 28. h3 Nc5 29. a5 Rxa5 30. Rxa5 Qxa5 31. Nd4 Qe1+ 32. Kh2 Qxe5+ 33. g3 Qxd4 34. Kg2 c3 35. Qe2 Qe4+ 36. Qxe4 Nxe4 37. Kf3 c2 38. Ke3 e5 39. Kd3 c1=Q 40. f3 Qd2# 0-1
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "6"]
+[White "stockfish 3190"]
+[Black "Trick Generic 3200 Auto"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. O-O Nxe4 5. d4 Nd6 6. Ba4 e4 7. Re1 Be7 8. Ne5 O-O 9. Nc3 f5 10. Bb3+ Kh8 11. Bf4 Bf6 12. Nd5 g5 13. Bd2 Nxe5 14. Nxf6 Nef7 15. Nh5 a5 16. Bc3 Nb5 17. d5+ Nxc3 18. Qd4+ Kg8 19. d6 cxd6 20. bxc3 b5 21. Qg7# 1-0
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "7"]
+[White "Trick Generic 3200 Auto"]
+[Black "stockfish 3190"]
+[Result "0-1"]
+
+1. e4 c6 2. d4 d5 3. e5 c5 4. dxc5 a6 5. Nf3 e6 6. Bd3 Bxc5 7. O-O Ne7 8. c3 Bd7 9. Nbd2 Bb5 10. Bxb5+ axb5 11. Nb3 Qb6 12. Nxc5 Qxc5 13. Be3 Qc4 14. Re1 Nbc6 15. Nd2 Qh4 16. Bc5 Qa4 17. Nb3 O-O 18. Qd2 Qc4 19. Bd6 Rfc8 20. Nc5 Nf5 21. b3 Qg4 22. h3 Qg6 23. Nxb7 Nh4 24. Kh2 Qxg2# 0-1
+
+[Event "Trick match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "8"]
+[White "stockfish 3190"]
+[Black "Trick Generic 3200 Auto"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bb5 Nd4 5. Nxe5 Nxb5 6. Nxb5 Nxe4 7. Nxf7 Kxf7 8. Qh5+ g6 9. Qd5+ Kg7 10. Qxe4 c6 11. Nxa7 Rxa7 12. Qd4+ Qf6 13. Qxa7 Bd6 14. d4 Bc7 15. Be3 Re8 16. Qa3 d5 17. O-O-O Bd6 18. Qa5 Bg4 19. Rde1 h5 20. Kb1 h4 21. Bh6+ Kxh6 22. Rxe8 Qxd4 23. Qd8 Bf5 24. Qxd6 Qxf2 25. Rh8+ Kg5 26. Qe7+ Kg4 27. h3+ Kg3 28. Qg5+ Bg4 29. Qxg4# 1-0
+

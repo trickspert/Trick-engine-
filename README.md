@@ -28,7 +28,8 @@ ChessBase, Lichess-bot...).
   rating. From 2800 to 3200 the training data runs out (the strongest human rating in it is 2882),
   so the engine keeps the 2800+ human policy and adds policy-guided search whose node budget grows
   with the Elo: about 18 nodes at 2810, 43 at 2900, 116 at 3000, 312 at 3100 and 840 at 3200.
-  This curve is a starting point, **not calibrated**. Tune `BASE_SEARCH_NODES` / `ELO_PER_DOUBLING`
+  This curve is a starting point, **not calibrated**. Measured: the shipped network plays far below
+  these labels (see `weights/RESULTS.md`). `UCI_Elo` picks *whose style* it imitates, not its strength. Tune `BASE_SEARCH_NODES` / `ELO_PER_DOUBLING`
   in `trick_engine/conditioning.py` with the match runner (see below).
 * **Human** – plays the single most likely human move. No search. This is the purest imitation,
   exactly like Maia: it makes the moves a GM would *play*, including their typical inaccuracies.
