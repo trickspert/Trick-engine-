@@ -127,7 +127,8 @@ def charge():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name, fn in [("laser", laser), ("boom", boom), ("move", move), ("capture", capture),
+    # laser.wav and move.wav come from the reference clip: see tools/cut_clip_sounds.py
+    for name, fn in [("boom", boom), ("capture", capture),
                      ("roar", roar), ("flap", flap), ("fire", fire), ("win", win),
                      ("lose", lose), ("charge", charge)]:
         save(name, fn())

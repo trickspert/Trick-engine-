@@ -8,12 +8,12 @@ import java.io.FileOutputStream;
 public class RenderTest {
     static final int W = 1080, H = 2340;
     final File out = new File(System.getProperty("out.dir"));
-    float t;
+    public float t;
 
-    void run(Scene s, float until) throws Exception {
+    public void run(Scene s, float until) throws Exception {
         while (t < until) { s.update(1 / 30f); t += 1 / 30f; Thread.sleep(1); }
     }
-    void shot(Scene s, String name) throws Exception {
+    public void shot(Scene s, String name) throws Exception {
         Bitmap bm = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         s.draw(new Canvas(bm));
         out.mkdirs();

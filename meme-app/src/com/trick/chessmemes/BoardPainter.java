@@ -25,6 +25,13 @@ public final class BoardPainter {
     public long targets; // bitmask of legal destinations
     public int checkSq = -1;
     public float glow; // red glow around the avatar 0..1
+    /** Glowing eyes on the face tile, 0..1, in {@link #eyeColor}. */
+    public float eyeGlow;
+    public int eyeColor = 0xFFFF2020;
+    /** Eye positions inside the face image (u1, v1, u2, v2); defaults fit the Levy cartoon. */
+    public float[] eyeUV = LEVY_EYES;
+    public static final float[] LEVY_EYES = {0.405f, 0.364f, 0.609f, 0.364f};
+    public static final float[] GENERIC_EYES = {0.37f, 0.40f, 0.63f, 0.40f};
 
     // one piece in flight
     public int animPiece, animFrom = -1, animTo = -1, animCaptured;
@@ -153,6 +160,17 @@ public final class BoardPainter {
         paint.setAlpha(255);
     }
 
+    /** Screen positions of the two eyes of a face tile drawn at (x, y) with this size. */
+    public float[] eyes(float x, float y, float size) {
+        return new float[]{x + (eyeUV[0] - 0.5f) * size, y + (eyeUV[1] - 0.5f) * size,
+                x + (eyeUV[2] - 0.5f) * size, y + (eyeUV[3] - 0.5f) * size};
+    }
+
+    /** Eyes of the face king on its square. */
+    public float[] eyes(int sqr) {
+        return eyes(cx(sqr), cy(sqr), sq);
+    }
+
     /** The avatar king: a black tile with the face, like in the clip. */
     public void drawFace(Canvas c, float x, float y, float size, float scale) {
         float h = size * scale / 2;
@@ -171,6 +189,21 @@ public final class BoardPainter {
             src.set(0, 0, face.getWidth(), face.getHeight());
             dst.set(x - h, y - h, x + h, y + h);
             c.drawBitmap(face, src, dst, paint);
+        }
+        if (eyeGlow > 0) {
+            float[] e = eyes(x, y, size * scale);
+            paint.setStyle(Paint.Style.FILL);
+            for (int k = 0; k < 4; k += 2) {
+                paint.setColor(eyeColor);
+                for (int i = 4; i >= 1; i--) {
+                    paint.setAlpha((int) (55 * i * Math.min(1, eyeGlow)));
+                    c.drawCircle(e[k], e[k + 1], size * 0.022f * (5 - i) * (0.6f + 0.6f * eyeGlow), paint);
+                }
+                paint.setColor(0xFFFFFFFF);
+                paint.setAlpha((int) (255 * Math.min(1, eyeGlow)));
+                c.drawCircle(e[k], e[k + 1], size * 0.03f, paint);
+            }
+            paint.setAlpha(255);
         }
     }
 }

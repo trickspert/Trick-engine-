@@ -338,6 +338,25 @@ public final class Chess {
         return k;
     }
 
+    /** Squares of `by` pieces that attack square sq (sq must hold an enemy piece of `by`). */
+    public int attackers(int sq, int by, int[] out) {
+        int saveSide = side, saveEp = ep;
+        side = by;
+        ep = -1;
+        int[] tmp = new int[256];
+        int n = genPseudo(tmp, true), k = 0;
+        for (int i = 0; i < n; i++) {
+            if (to(tmp[i]) != sq) continue;
+            int f = from(tmp[i]);
+            boolean dup = false;
+            for (int j = 0; j < k; j++) if (out[j] == f) dup = true;
+            if (!dup) out[k++] = f;
+        }
+        side = saveSide;
+        ep = saveEp;
+        return k;
+    }
+
     public int material(int color) {
         int s = 0;
         for (int p : b) if (p != 0 && (p > 0 ? 1 : -1) == color) s += VALUE[Math.abs(p)];

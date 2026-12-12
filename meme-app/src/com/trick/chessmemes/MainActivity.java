@@ -62,7 +62,13 @@ public final class MainActivity extends Activity {
         head.addView(title);
         list.addView(head);
 
-        section("MEMES");
+        section("PLAY THE MEMES  (you move the pieces)");
+        list.addView(card(Assets.face(this), "Play: Levy, I'm Sorry", "Survive his eye lasers. Double-check him to win",
+                0xFFFF2020, go(StageActivity.mode(this, "levyplay"))));
+        list.addView(card(Assets.BLACK[Chess.N], "Play: Chess Dragon", "Hit it in its shadow before it smashes your army",
+                0xFF7089A6, go(StageActivity.mode(this, "dragonplay"))));
+
+        section("WATCH THE MEMES");
         List<MemeScript> memes = MemeScript.all(this);
         for (final MemeScript m : memes) {
             final boolean imported = !m.file.startsWith("asset:");
@@ -89,10 +95,10 @@ public final class MainActivity extends Activity {
         list.addView(card(Assets.WHITE[Chess.Q], "My Meme", "Your face, your laser, random carnage", 0xFFFFC21A,
                 go(StageActivity.mode(this, "mine"))));
 
-        section("BOSS FIGHTS  (real chess, you are white)");
-        list.addView(card(Assets.face(this), "Boss: Levy", "Checkmate Levy before his lasers wipe you out",
+        section("BOSS FIGHTS  (full chess vs. their army)");
+        list.addView(card(Assets.face(this), "Boss: Levy's Army", "Checkmate Levy before his lasers wipe you out",
                 0xFFFF2020, go(StageActivity.boss(this, BossScene.LEVY))));
-        list.addView(card(Assets.BLACK[Chess.K], "Boss: Chess Dragon", "Checkmate the dragon's army, dodge the fire",
+        list.addView(card(Assets.BLACK[Chess.K], "Boss: Dragon's Army", "Checkmate the dragon's army, dodge the fire",
                 0xFFFF8A1A, go(StageActivity.boss(this, BossScene.DRAGON))));
 
         section("MAKE MORE");

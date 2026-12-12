@@ -67,6 +67,8 @@ public final class BossScene extends Scene {
         bp.setTheme(kind == LEVY ? 0 : 1);
         face = Assets.face(ctx);
         levyFace = Assets.isLevyFace(ctx);
+        bp.eyeUV = levyFace ? BoardPainter.LEVY_EYES : BoardPainter.GENERIC_EYES;
+        bp.eyeColor = laserColor;
         restart();
     }
 
@@ -322,6 +324,7 @@ public final class BossScene extends Scene {
         final int target = abilityTarget;
         if (kind == LEVY) {
             bp.glow = Math.min(1, st / 0.6f);
+            bp.eyeGlow = st < 1.2f ? Math.min(1.2f, st / 0.5f) : 0;
             if (!abilityFired && st > 0.6f) {
                 abilityFired = true;
                 Assets.play(Assets.sLaser, 1f);
@@ -333,7 +336,7 @@ public final class BossScene extends Scene {
                     }
                 };
                 int k = game.kingSq(Chess.BLACK);
-                if (k >= 0) fx.beam(bp.cx(k), bp.cy(k), tx, ty, laserColor, 0.7f, 0.12f, hit);
+                if (k >= 0) fx.eyeLasers(bp.eyes(k), tx, ty, laserColor, 0.7f, 0.12f, hit);
                 float[] eyes = eyes();
                 fx.beam(eyes[0], eyes[1], tx, ty, laserColor, 0.7f, 0.12f, k >= 0 ? null : hit);
                 fx.beam(eyes[2], eyes[3], tx, ty, laserColor, 0.7f, 0.12f, null);
@@ -367,7 +370,7 @@ public final class BossScene extends Scene {
     private void zap(int target, int col) {
         if (game.b[target] != 0) {
             game.removePiece(target);
-            fx.explode(bp.cx(target), bp.cy(target), col, fx.unit);
+            fx.zap(bp.cx(target), bp.cy(target), col, fx.unit);
             Assets.play(Assets.sBoom, 0.8f);
         }
     }

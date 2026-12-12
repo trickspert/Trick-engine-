@@ -26,6 +26,7 @@ public final class Fx {
 
     static final class Beam {
         float x1, y1, x2, y2, t, dur, hitAt;
+        float scale = 1f; // thickness multiplier (eye lasers are thinner)
         int color;
         Hit hit;
         boolean fired;
@@ -71,6 +72,13 @@ public final class Fx {
         shake = Math.max(shake, 14 * scale);
     }
 
+    /** Laser hit: sparks and a small shake, no screen flash (the clip has none). */
+    public void zap(float x, float y, int col, float scale) {
+        burst(x, y, 0xFFFFFFFF, 16, 420 * scale, 6 * scale);
+        burst(x, y, col, 26, 360 * scale, 8 * scale);
+        shake = Math.max(shake, 6 * scale);
+    }
+
     public void fireBurst(float x, float y, float scale) {
         burst(x, y, 0xFFFFE070, 30, 380 * scale, 9 * scale);
         burst(x, y, 0xFFFF7A1A, 45, 300 * scale, 12 * scale);
@@ -87,6 +95,17 @@ public final class Fx {
         Beam b = new Beam();
         b.x1 = x1; b.y1 = y1; b.x2 = x2; b.y2 = y2; b.color = col; b.dur = dur; b.hitAt = hitAt; b.hit = hit;
         beams.add(b);
+    }
+
+    /**
+     * Two thin lasers, one from each eye ({x1, y1, x2, y2}), converging on the target.
+     * {@code hit} runs once, when the beams land.
+     */
+    public void eyeLasers(float[] eyes, float tx, float ty, int col, float dur, float hitAt, Hit hit) {
+        beam(eyes[0], eyes[1], tx, ty, col, dur, hitAt, hit);
+        beams.get(beams.size() - 1).scale = 0.62f;
+        beam(eyes[2], eyes[3], tx, ty, col, dur, hitAt, null);
+        beams.get(beams.size() - 1).scale = 0.62f;
     }
 
     public void fireball(float x1, float y1, float x2, float y2, float dur, Hit hit) {
@@ -176,6 +195,7 @@ public final class Fx {
         if (len < 1) return;
         float nx = -dy / len, ny = dx / len; // normal, for the twin-rail look
         float flick = 0.85f + 0.15f * rnd.nextFloat();
+        float unit = this.unit * b.scale;
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         int[] widths = {34, 22, 13};

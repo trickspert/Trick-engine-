@@ -35,6 +35,8 @@ public final class StageActivity extends Activity {
         String mode = getIntent().getStringExtra("mode");
         try {
             if ("dragon".equals(mode)) scene = new DragonScene(this);
+            else if ("levyplay".equals(mode)) scene = new LevyPlayScene(this);
+            else if ("dragonplay".equals(mode)) scene = new DragonPlayScene(this);
             else if ("boss".equals(mode)) scene = new BossScene(this, getIntent().getIntExtra("boss", BossScene.LEVY));
             else if ("mine".equals(mode)) {
                 android.content.SharedPreferences p = Assets.prefs(this);

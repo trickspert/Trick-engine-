@@ -25,6 +25,8 @@ public final class ScriptScene extends Scene {
         this.speed = 1f;
         bp.setTheme(script.theme);
         bp.face = Assets.face(ctx);
+        bp.eyeUV = Assets.isLevyFace(ctx) ? BoardPainter.LEVY_EYES : BoardPainter.GENERIC_EYES;
+        bp.eyeColor = script.laserColor;
         restart();
     }
 
@@ -73,6 +75,7 @@ public final class ScriptScene extends Scene {
         fx.update(dt);
         timer += dt;
         bp.glow = Math.max(0, bp.glow - dt * 2.5f);
+        bp.eyeGlow = Math.max(0, bp.eyeGlow - dt * 2.2f);
         float S = stepSec();
         if (phase == 4) {
             victoryT += dt;
@@ -155,19 +158,19 @@ public final class ScriptScene extends Scene {
 
     private void fire(final int target) {
         if (bp.avatarSq < 0) return;
-        bp.glow = 1;
-        Assets.play(Assets.sLaser, 0.9f);
-        float ox = bp.cx(bp.avatarSq), oy = bp.cy(bp.avatarSq);
-        fx.beam(ox, oy, bp.cx(target), bp.cy(target), script.laserColor, 0.55f / speed, 0.1f / speed, new Fx.Hit() {
-            @Override
-            public void onHit() {
-                if (board.b[target] != 0) {
-                    board.b[target] = 0;
-                    fx.explode(bp.cx(target), bp.cy(target), script.laserColor, bp.sq / 135f);
-                    Assets.play(Assets.sBoom, 0.7f);
-                }
-            }
-        });
+        bp.glow = 0.6f;
+        bp.eyeGlow = 1.2f;
+        Assets.play(Assets.sLaser, 1f);
+        fx.eyeLasers(bp.eyes(bp.avatarSq), bp.cx(target), bp.cy(target), script.laserColor,
+                0.42f / speed, 0.06f / speed, new Fx.Hit() {
+                    @Override
+                    public void onHit() {
+                        if (board.b[target] != 0) {
+                            board.b[target] = 0;
+                            fx.zap(bp.cx(target), bp.cy(target), script.laserColor, bp.sq / 135f);
+                        }
+                    }
+                });
     }
 
     @Override
